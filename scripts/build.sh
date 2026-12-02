@@ -21,12 +21,13 @@ Build Docker images for PHP projects.
 
 Arguments:
   version       PHP version (8.2, 8.3, 8.4, 8.5)
-  variant       Image variant (frankenphp)
+  variant       Image variant (frankenphp, frankenphp-crowdsec)
   tag_suffix    Optional tag suffix (default: alpine)
 
 Examples:
   $0 8.3 frankenphp
   $0 8.4 frankenphp latest
+  $0 8.5 frankenphp-crowdsec
 
 Environment Variables:
   REGISTRY      Docker registry (default: ghcr.io/lr-consultoria)
@@ -60,10 +61,10 @@ esac
 
 # Validate variant
 case $VARIANT in
-    frankenphp)
+    frankenphp|frankenphp-crowdsec)
         ;;
     *)
-        echo "Error: Invalid variant '$VARIANT'. Supported: frankenphp"
+        echo "Error: Invalid variant '$VARIANT'. Supported: frankenphp, frankenphp-crowdsec"
         exit 1
         ;;
 esac
@@ -74,8 +75,9 @@ IMAGE_NAME="php-$VARIANT"
 TAG="$PHP_VERSION-$TAG_SUFFIX"
 FULL_IMAGE_NAME="$REGISTRY/$IMAGE_NAME:$TAG"
 
-# Set dockerfile path
-DOCKERFILE_PATH="$VARIANT/Dockerfile"
+# Set dockerfile path: "<base>-<extra>" variants are build targets of the
+# "<base>/Dockerfile" multi-stage file (e.g. frankenphp-crowdsec).
+DOCKERFILE_PATH="${VARIANT%%-*}/Dockerfile"
 
 # Check if Dockerfile exists
 if [ ! -f "$DOCKERFILE_PATH" ]; then
@@ -96,7 +98,7 @@ else
 fi
 
 # Build command with PHP version argument
-BUILD_CMD="$BUILDER_CMD $BUILD_ARGS --build-arg PHP_VERSION=$PHP_VERSION -t $FULL_IMAGE_NAME -f $DOCKERFILE_PATH ."
+BUILD_CMD="$BUILDER_CMD $BUILD_ARGS --build-arg PHP_VERSION=$PHP_VERSION --target $VARIANT -t $FULL_IMAGE_NAME -f $DOCKERFILE_PATH ."
 
 echo "Building image: $FULL_IMAGE_NAME"
 echo "Command: $BUILD_CMD"

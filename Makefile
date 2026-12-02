@@ -4,9 +4,9 @@
 REGISTRY ?= ghcr.io/lr-consultoria
 TAG_SUFFIX ?= alpine
 PHP_VERSIONS := 8.2 8.3 8.4 8.5
-# Only "frankenphp" currently ships a Dockerfile. Add variants here as
-# <variant>/Dockerfile is (re)introduced.
-VARIANTS := frankenphp
+# "<base>-<extra>" variants are build targets of <base>/Dockerfile
+# (frankenphp-crowdsec = frankenphp + CrowdSec bouncer modules).
+VARIANTS := frankenphp frankenphp-crowdsec
 
 # Colors
 BLUE := \033[0;34m

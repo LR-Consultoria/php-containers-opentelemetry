@@ -7,7 +7,7 @@ set -e
 
 # Configuration
 PHP_VERSIONS=("8.2" "8.3" "8.4" "8.5")
-VARIANTS=("frankenphp")
+VARIANTS=("frankenphp" "frankenphp-crowdsec")
 TAG_SUFFIX=${1:-alpine}
 REGISTRY=${REGISTRY:-ghcr.io/lr-consultoria}
 
