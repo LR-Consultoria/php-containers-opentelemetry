@@ -14,15 +14,28 @@ consumidas por outros repositórios (player-tm, agent-tm, sqlpad-tm, reverb-tm, 
   Já corrigido no Makefile/scripts/docs; use sempre o hífen.
 - Versões PHP suportadas: 8.2, 8.3, 8.4, 8.5 (default do Dockerfile: `PHP_VERSION=8.3`).
 
-## Só existe uma variante: frankenphp
+## Variantes: frankenphp e frankenphp-crowdsec
 
 Swoole/FPM/Nginx foram removidas e os arquivos órfãos já foram limpos
 (`configs/supervisord.conf`, `configs/php-swoole.ini`, `configs/php-production.ini`,
 exemplos swoole/base, `demo.sh`, `build-examples.md`).
 
-- `VARIANTS := frankenphp` no Makefile e nos scripts. Para adicionar uma variante,
-  crie `<variante>/Dockerfile` e inclua o nome nas listas (`Makefile`, `scripts/*.sh`,
-  matriz do workflow).
+- `VARIANTS := frankenphp frankenphp-crowdsec` no Makefile e nos scripts. Variantes
+  `<base>-<extra>` são **targets** do `<base>/Dockerfile` multi-stage (scripts e workflow
+  derivam o arquivo com `${VARIANT%%-*}` e passam `--target <variante>`); cada variante
+  publica sua própria imagem `ghcr.io/lr-consultoria/php-<variante>`.
+- Build sem `--target` continua gerando a `frankenphp` (último stage é `FROM frankenphp`);
+  o BuildKit não executa o `crowdsec-builder` nesse caso.
+- `frankenphp-crowdsec` = stage `frankenphp` + binário recompilado no
+  `dunglas/frankenphp:1-builder-php<v>-alpine` com `frankenphp/crowdsec/plugins.go`
+  (módulos `crowdsec`, `http.handlers.crowdsec`, `http.handlers.appsec`). O build falha
+  se o Caddy for promovido pelo `go get`, se FrankenPHP/PHP/Caddy divergirem da imagem de
+  runtime (tags `1-` flutuantes) ou se algum módulo oficial sumir. Bump do bouncer:
+  `ARG CADDY_CROWDSEC_BOUNCER_VERSION` (o Dependabot não acompanha).
+- `scripts/test.sh` (Test 9) exige os módulos e um Caddyfile com `crowdsec`/`appsec`
+  na variante crowdsec, e garante que a `frankenphp` continua **sem** eles.
+- Para adicionar outra variante: novo target no Dockerfile (ou `<variante>/Dockerfile`)
+  e o nome nas listas (`Makefile`, `scripts/*.sh`, matriz do workflow).
 - Build direcionado: `make build VERSION=8.4 VARIANT=frankenphp`
   (ou `./scripts/build.sh 8.4 frankenphp`).
 - O contexto de build é sempre a raiz do repositório (o Dockerfile faz `COPY configs/...`):

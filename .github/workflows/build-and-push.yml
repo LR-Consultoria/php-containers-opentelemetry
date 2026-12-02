@@ -23,7 +23,7 @@ jobs:
       max-parallel: 4
       matrix:
         php-version: ['8.2', '8.3', '8.4', '8.5']
-        variant: ['frankenphp']
+        variant: ['frankenphp', 'frankenphp-crowdsec']
         arch: ['amd64', 'arm64']
         include:
           # Native runners per architecture: no QEMU emulation for arm64.
@@ -60,6 +60,9 @@ jobs:
         REPO_OWNER_LOWER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
         echo "repo_owner=${REPO_OWNER_LOWER}" >> "$GITHUB_OUTPUT"
         echo "name=php-${{ matrix.variant }}" >> "$GITHUB_OUTPUT"
+        # "<base>-<extra>" variants are build targets of <base>/Dockerfile.
+        VARIANT="${{ matrix.variant }}"
+        echo "dockerfile=${VARIANT%%-*}/Dockerfile" >> "$GITHUB_OUTPUT"
 
     - name: Extract metadata
       id: meta
@@ -76,7 +79,8 @@ jobs:
       uses: docker/build-push-action@v7
       with:
         context: .
-        file: ${{ matrix.variant }}/Dockerfile
+        file: ${{ steps.image-name.outputs.dockerfile }}
+        target: ${{ matrix.variant }}
         platforms: ${{ matrix.platform }}
         build-args: |
           PHP_VERSION=${{ matrix.php-version }}
@@ -96,7 +100,7 @@ jobs:
       fail-fast: false
       matrix:
         php-version: ['8.2', '8.3', '8.4', '8.5']
-        variant: ['frankenphp']
+        variant: ['frankenphp', 'frankenphp-crowdsec']
 
     permissions:
       contents: read
@@ -157,7 +161,7 @@ jobs:
       fail-fast: false
       matrix:
         php-version: ['8.2', '8.3', '8.4', '8.5']
-        variant: ['frankenphp']
+        variant: ['frankenphp', 'frankenphp-crowdsec']
 
     permissions:
       contents: read
@@ -207,7 +211,7 @@ jobs:
       fail-fast: false
       matrix:
         php-version: ['8.2', '8.3', '8.4', '8.5']
-        variant: ['frankenphp']
+        variant: ['frankenphp', 'frankenphp-crowdsec']
 
     permissions:
       contents: read

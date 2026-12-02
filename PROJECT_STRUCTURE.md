@@ -10,7 +10,8 @@ php-docker/
 │   └── workflows/
 │       └── build-and-push.yml  # Pipeline principal (build, manifest, scan, smoke)
 ├── frankenphp/
-│   └── Dockerfile              # Dockerfile parametrizado por PHP_VERSION
+│   ├── Dockerfile              # Multi-stage por PHP_VERSION (targets frankenphp e frankenphp-crowdsec)
+│   └── crowdsec/plugins.go     # Módulos Caddy extras da variante frankenphp-crowdsec
 ├── configs/                    # Configurações compartilhadas (copiadas na imagem)
 │   ├── php-franken.ini         # Config PHP para FrankenPHP
 │   ├── Caddyfile               # Config Caddy/FrankenPHP (health, headers, PHP)
@@ -60,6 +61,7 @@ Isso permite:
 | Imagem | Tags | Descrição |
 |--------|------|-----------|
 | `php-frankenphp` | `8.2-alpine` … `8.5-alpine` | FrankenPHP + OpenTelemetry + gRPC |
+| `php-frankenphp-crowdsec` | `8.2-alpine` … `8.5-alpine` | Igual à `php-frankenphp` + bouncer CrowdSec (`crowdsec`/`appsec`) |
 
 > O contexto de build é sempre a raiz do repositório (o Dockerfile copia `configs/`).
 

@@ -38,11 +38,12 @@ Test Docker images for PHP projects.
 
 Arguments:
   version       PHP version (8.2, 8.3, 8.4, 8.5)
-  variant       Image variant (frankenphp)
+  variant       Image variant (frankenphp, frankenphp-crowdsec)
   tag_suffix    Optional tag suffix (default: alpine)
 
 Examples:
   $0 8.3 frankenphp
+  $0 8.5 frankenphp-crowdsec
 
 Environment Variables:
   REGISTRY      Docker registry (default: ghcr.io/lr-consultoria)
@@ -79,7 +80,7 @@ case $PHP_VERSION in
 esac
 
 case $VARIANT in
-    frankenphp) ;;
+    frankenphp|frankenphp-crowdsec) ;;
     *) echo "Error: Invalid variant '$VARIANT'"; exit 1 ;;
 esac
 
@@ -213,6 +214,52 @@ case "$HARDENING_RESULT" in
         exit 1
         ;;
 esac
+
+# Test 9: CrowdSec bouncer modules (required, variant-specific)
+# frankenphp-crowdsec must ship the bouncer modules and accept a Caddyfile that
+# uses them (adapt only: no Local API is needed). The plain frankenphp variant
+# must stay without them, so the default image is not silently changed.
+echo -e "${YELLOW}Test 9: Checking CrowdSec bouncer modules...${NC}"
+MODULES=$(docker run --rm "$FULL_IMAGE_NAME" frankenphp list-modules)
+if [ "$VARIANT" = "frankenphp-crowdsec" ]; then
+    for module in crowdsec http.handlers.crowdsec http.handlers.appsec; do
+        if ! echo "$MODULES" | grep -qx "$module"; then
+            echo -e "${RED}❌ Module $module not found${NC}"
+            exit 1
+        fi
+    done
+    ADAPTED=$(docker run --rm -i "$FULL_IMAGE_NAME" sh -c 'cat > /tmp/Caddyfile.crowdsec && frankenphp adapt --config /tmp/Caddyfile.crowdsec --adapter caddyfile' << 'CADDYFILE'
+{
+	crowdsec {
+		api_url http://127.0.0.1:8080
+		api_key smoke-test
+		appsec_url http://127.0.0.1:7422
+	}
+}
+
+:8080 {
+	route {
+		crowdsec
+		appsec
+		respond "ok"
+	}
+}
+CADDYFILE
+)
+    if echo "$ADAPTED" | grep -q '"handler":"crowdsec"' && echo "$ADAPTED" | grep -q '"handler":"appsec"'; then
+        echo -e "${GREEN}✅ CrowdSec modules present and Caddyfile directives adapt${NC}"
+    else
+        echo -e "${RED}❌ CrowdSec Caddyfile directives did not adapt${NC}"
+        echo "$ADAPTED"
+        exit 1
+    fi
+else
+    if echo "$MODULES" | grep -qx "http.handlers.crowdsec"; then
+        echo -e "${RED}❌ Unexpected CrowdSec module in the $VARIANT variant${NC}"
+        exit 1
+    fi
+    echo -e "${GREEN}✅ No CrowdSec modules in the $VARIANT variant (expected)${NC}"
+fi
 
 echo ""
 echo -e "${GREEN}🎉 Tests completed for $FULL_IMAGE_NAME!${NC}"

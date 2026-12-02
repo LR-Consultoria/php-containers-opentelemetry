@@ -11,6 +11,7 @@ otimizadas para projetos Laravel com **FrankenPHP** e **OpenTelemetry**.
 | Imagem | Tags | Portas | Uso |
 |--------|------|--------|-----|
 | `ghcr.io/lr-consultoria/php-frankenphp` | `8.2-alpine`, `8.3-alpine`, `8.4-alpine`, `8.5-alpine` | 80, 443 | Aplicações modernas (FrankenPHP/Octane) |
+| `ghcr.io/lr-consultoria/php-frankenphp-crowdsec` | `8.2-alpine`, `8.3-alpine`, `8.4-alpine`, `8.5-alpine` | 80, 443 | Igual à `php-frankenphp` + bouncer CrowdSec (opt-in) |
 
 - Versões PHP suportadas: **8.2, 8.3, 8.4, 8.5** (default no build: 8.3).
 - Manifest multi-arch: `amd64` e `arm64`. `latest` acompanha a **8.4**.
@@ -18,6 +19,44 @@ otimizadas para projetos Laravel com **FrankenPHP** e **OpenTelemetry**.
 
 > Consumidores normalmente rodam `php artisan octane:frankenphp` (Laravel Octane),
 > então o Caddyfile embutido serve de base para uso direto da imagem.
+
+### Variante `frankenphp-crowdsec`
+
+Mesma imagem da `php-frankenphp` (PHP, extensões, ini, Caddyfile, entrypoint, usuário,
+healthcheck) com o binário do FrankenPHP recompilado incluindo os módulos do
+[caddy-crowdsec-bouncer](https://github.com/hslatman/caddy-crowdsec-bouncer):
+app global `crowdsec` e handlers `crowdsec` (bloqueio por decisão da Local API) e
+`appsec` (WAF via componente AppSec). Os módulos ficam **inativos** até o Caddyfile
+configurá-los:
+
+```caddyfile
+{
+	crowdsec {
+		api_url http://crowdsec-service.crowdsec.svc.cluster.local:8080
+		api_key {$CROWDSEC_BOUNCER_API_KEY}
+		appsec_url http://crowdsec-appsec-service.crowdsec.svc.cluster.local:7422
+		appsec_fail_open
+	}
+	servers {
+		# Required behind load balancers/CDNs, otherwise the bouncer sees the proxy IP.
+		trusted_proxies static private_ranges
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+:80 {
+	route {
+		crowdsec
+		appsec
+		# ... php_server etc.
+	}
+}
+```
+
+- O build reaproveita a imagem `dunglas/frankenphp:1-builder-php<versão>-alpine` e as
+  mesmas flags do build oficial; falha se a versão do Caddy mudar, se a versão
+  FrankenPHP/PHP/Caddy divergir da imagem de runtime ou se algum módulo oficial sumir.
+- Versão do bouncer pinada no `ARG CADDY_CROWDSEC_BOUNCER_VERSION` do Dockerfile.
 
 ## 🛠 Características
 
@@ -81,7 +120,7 @@ FROM dunglas/frankenphp:1-php${PHP_VERSION}-alpine
 
 ```
 php-docker/
-├── frankenphp/     # Dockerfile da variante FrankenPHP
+├── frankenphp/     # Dockerfile multi-stage (targets frankenphp e frankenphp-crowdsec)
 ├── configs/        # Configurações compartilhadas (php.ini, Caddyfile, entrypoint)
 ├── scripts/        # Scripts de build/test/push
 ├── examples/       # Exemplos de docker-compose
